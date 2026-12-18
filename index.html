@@ -176,6 +176,11 @@ textarea.in{min-height:84px;resize:vertical}
   #toasts{left:14px;right:14px;bottom:96px}
 }
 .telrow{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:8px}
+body.directo .hero{display:none}
+body.directo #disponibilidad{padding-top:16px!important}
+body.directo #disponibilidad .shead{display:none}
+body.directo .mob{display:none!important}
+@media (max-width:767px){ body.directo{padding-bottom:0} }
 </style>
 </head>
 <body class="cat">
@@ -447,12 +452,14 @@ async function cargar(silencioso) {
     if (C.conf.logo) { const f = document.getElementById('fav'); if (f) f.href = C.conf.logo + '=s64'; }
     C.servicios = r.servicios || []; C.equipo = r.equipo || []; C.dispo = r.dispo; C.pre = r.pre || {}; C.cargado = true;
     tema(C.conf); pintarMarca(); pintarServicios(); pintarDispo();
-    if (!silencioso && !C.scroll && (C.pre.especialista || C.pre.servicio)) { C.scroll = true; setTimeout(() => { try { $('#disponibilidad').scrollIntoView({ behavior: 'smooth' }); } catch (e) {} }, 300); }
+    if (!silencioso && !C.scroll && !document.body.classList.contains('directo') && (C.pre.especialista || C.pre.servicio)) { C.scroll = true; setTimeout(() => { try { $('#disponibilidad').scrollIntoView({ behavior: 'smooth' }); } catch (e) {} }, 300); }
   } catch (e) {
     if (!silencioso) $('#dispo').innerHTML = '<div class="card"><div class="empty">' + ic('wifi_off') + esc(e.message) + '<div style="margin-top:14px"><button class="btn" id="reB">Reintentar</button></div></div></div>';
     const b = $('#reB'); if (b) b.onclick = () => cargar();
   }
 }
+// Si llega por el enlace de un servicio o especialista, lo primero que ve es el calendario
+if (C.params.servicio || C.params.especialista) { document.body.classList.add('directo'); try { history.scrollRestoration = 'manual'; } catch (e) {} window.scrollTo(0, 0); }
 tema(C.conf);
 pintarMarca();
 cargar();
