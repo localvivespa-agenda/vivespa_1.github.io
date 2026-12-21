@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vive Spa · App</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1F1815">
+<link rel="icon" href="https://lh3.googleusercontent.com/d/1zpUGuX7qrZKT7IRUt54ZRUbTPYkVJyB7=s64">
+<style>
+html,body{height:100%;margin:0}
+body{background:#1F1815;color:#EDE6E1;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;display:grid;place-items:center}
+.c{text-align:center;padding:24px;max-width:420px}
+.c img{width:96px;height:96px;border-radius:50%;object-fit:cover;background:#fff;margin:0 auto 18px;display:block}
+.sp{width:38px;height:38px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#C9A27E;margin:18px auto;animation:r .8s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+button{margin-top:14px;min-height:44px;padding:0 22px;border-radius:999px;border:0;background:#C9A27E;color:#1F1815;font-weight:700;font-size:15px;cursor:pointer}
+.e{color:#F2B8B5}
+</style>
+</head>
+<body>
+<div class="c" id="c"><img src="https://lh3.googleusercontent.com/d/1zpUGuX7qrZKT7IRUt54ZRUbTPYkVJyB7=s200" alt="" referrerpolicy="no-referrer"><div>Cargando la app…</div><div class="sp"></div></div>
+<script>
+// App interna de Vive Spa publicada en GitHub Pages.
+// Pide el HTML de la app a Apps Script y reemplaza google.script.* por fetch, así funciona
+// aunque el navegador tenga varias cuentas de Google abiertas (/u/1, /u/2…).
+const API = 'https://script.google.com/macros/s/AKfycby-BKqzrOr4fguyl2bsVkSNSBPUxn3nmSpVDUbIfxBHfAL01huD3vAfLDOgcffSQ3Mk/exec';
+
+function puente(API) {
+  function llamar(fn, args) {
+    return fetch(API, { method: 'POST', redirect: 'follow', body: JSON.stringify({ accion: 'rpc', fn: fn, args: args }) })
+      .catch(function () { throw new Error('Sin conexión con el servidor.'); })
+      .then(function (r) { return r.text(); })
+      .then(function (t) {
+        var o;
+        try { o = JSON.parse(t); } catch (e) { throw new Error('Respuesta inválida del servidor.'); }
+        if (!o.ok) throw new Error(o.error || 'Ocurrió un error.');
+        return o.r;
+      });
+  }
+  function runner(ok, fail) {
+    return new Proxy({}, { get: function (_, k) {
+      if (k === 'withSuccessHandler') return function (f) { return runner(f, fail); };
+      if (k === 'withFailureHandler') return function (f) { return runner(ok, f); };
+      if (k === 'withUserObject') return function () { return runner(ok, fail); };
+      return function () {
+        var args = Array.prototype.slice.call(arguments);
+        llamar(k, args).then(function (r) { if (ok) ok(r); }, function (e) { if (fail) fail(e); });
+      };
+    } });
+  }
+  function ubicacion() {
+    var q = {}, qs = {};
+    new URLSearchParams(location.search).forEach(function (v, k) { q[k] = v; (qs[k] = qs[k] || []).push(v); });
+    return { hash: location.hash.replace(/^#/, ''), parameter: q, parameters: qs };
+  }
+  var manejador = null;
+  window.google = { script: {
+    run: runner(null, null),
+    history: {
+      push: function (st, p, h) { history.pushState(st, '', '#' + (h || '')); },
+      replace: function (st, p, h) { history.replaceState(st, '', '#' + (h || '')); },
+      setChangeHandler: function (f) { manejador = f; }
+    },
+    url: { getLocation: function (cb) { cb(ubicacion()); } }
+  } };
+  window.addEventListener('popstate', function (e) { if (manejador) manejador({ state: e.state, location: ubicacion() }); });
+}
+
+function error(msg) {
+  document.getElementById('c').innerHTML = '<p class="e">' + msg + '</p><button onclick="location.reload()">Reintentar</button>';
+}
+
+fetch(API + '?api=app', { redirect: 'follow' })
+  .then(function (r) { return r.json(); })
+  .then(function (o) {
+    if (!o.ok) throw new Error(o.error || 'No se pudo cargar la app.');
+    var cab = '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">' +
+      '<title>' + String(o.titulo || 'Vive Spa').replace(/</g, '') + '</title>' +
+      (o.favicon ? '<link rel="icon" href="' + o.favicon + '">' : '') +
+      '<scr' + 'ipt>(' + puente.toString() + ')(' + JSON.stringify(API) + ');</scr' + 'ipt>';
+    var html = o.html.replace(/<head[^>]*>/i, function (m) { return m + cab; });
+    document.open();
+    document.write(html);
+    document.close();
+  })
+  .catch(function (e) { error((e && e.message) || 'No se pudo cargar la app. Revisa tu conexión.'); });
+</script>
+</body>
+</html>
